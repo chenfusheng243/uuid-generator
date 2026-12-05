@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UUID 生成器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f6fb; color: #1f2937; padding: 20px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  p.sub { color: #6b7280; font-size: 14px; margin-bottom: 16px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; margin-bottom: 10px; }
+  label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 6px; }
+  select { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; font-size: 15px; outline: none; font-family: inherit; background: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #374151; }
+  .check input { width: auto; accent-color: #2563eb; }
+  button { border: none; border-radius: 8px; padding: 9px 16px; font-size: 14px; cursor: pointer; background: #2563eb; color: #fff; }
+  button:hover { background: #1d4ed8; }
+  button.ghost { background: #e5e7eb; color: #1f2937; }
+  button.ghost:hover { background: #d1d5db; }
+  .out { margin-top: 10px; font-size: 15px; line-height: 2; word-break: break-all; }
+  .out code { background: #f3f4f6; border-radius: 6px; padding: 2px 6px; }
+  .status { margin-top: 10px; font-size: 14px; padding: 10px 12px; border-radius: 8px; display: none; }
+  .status.ok { display: block; background: #dcfce7; color: #166534; }
+  .status.err { display: block; background: #fee2e2; color: #991b1b; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>UUID 生成器</h1>
+  <p class="sub">生成符合 RFC 4122 的 v4 UUID，全部在浏览器本地计算，不联网、不上传。</p>
+
+  <div class="card">
+    <h2>生成设置</h2>
+    <label for="count">一次生成数量</label>
+    <select id="count">
+      <option value="1">1 个</option>
+      <option value="5" selected>5 个</option>
+      <option value="10">10 个</option>
+    </select>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="upper"> 大写字母</label>
+      <label class="check"><input type="checkbox" id="nohyphen"> 去掉连字符</label>
+    </div>
+    <div class="row">
+      <button id="gen">生成 UUID</button>
+      <button class="ghost" id="copyAll">复制全部</button>
+    </div>
+    <div class="out" id="out"></div>
+    <div class="status" id="status"></div>
+  </div>
+</div>
+<script>
+function show(el, ok, msg) {
+  el.className = 'status ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+}
+function uuidv4() {
+  var b = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) { crypto.getRandomValues(b); }
+  else { for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  var h = [];
+  for (var j = 0; j < 16; j++) h.push(('0' + b[j].toString(16)).slice(-2));
+  return h[0] + h[1] + h[2] + h[3] + '-' + h[4] + h[5] + '-' + h[6] + h[7] + '-' + h[8] + h[9] + '-' + h[10] + h[11] + h[12] + h[13] + h[14] + h[15];
+}
+var current = [];
+function render() {
+  var upper = document.getElementById('upper').checked;
+  var nohyphen = document.getElementById('nohyphen').checked;
+  var list = current.map(function (u) {
+    if (nohyphen) u = u.replace(/-/g, '');
+    if (upper) u = u.toUpperCase();
+    return u;
+  });
+  document.getElementById('out').innerHTML = list.map(function (u) { return '<code>' + u + '</code>'; }).join('<br>');
+  return list;
+}
+document.getElementById('gen').addEventListener('click', function () {
+  var n = parseInt(document.getElementById('count').value, 10) || 1;
+  current = [];
+  for (var i = 0; i < n; i++) current.push(uuidv4());
+  render();
+  show(document.getElementById('status'), true, '已生成 ' + n + ' 个 UUID');
+});
+document.getElementById('upper').addEventListener('change', render);
+document.getElementById('nohyphen').addEventListener('change', render);
+document.getElementById('copyAll').addEventListener('click', function () {
+  var st = document.getElementById('status');
+  if (!current.length) { show(st, false, '请先点“生成 UUID”'); return; }
+  var text = render().join('\n');
+  function done(ok) { show(st, ok, ok ? '已复制全部' : '复制失败，请手动复制'); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(true); } catch (e) { done(false); }
+    document.body.removeChild(ta);
+  }
+});
+document.getElementById('gen').click();
+</script>
+</body>
+</html>
